@@ -1,4 +1,4 @@
-[CARA_PAKAI.md](https://github.com/user-attachments/files/35979883/CARA_PAKAI.md)
+
 # Analisa Formasi SSCASN 2026
 
 ## Isi folder
