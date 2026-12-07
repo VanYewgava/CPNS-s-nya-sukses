@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Analisa Formasi SSCASN</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9; --surface-1: #ffffff; --surface-2: #f1f3f6; --border: #e2e5ea;
+  --text-primary: #191919; --text-secondary: #5f6670; --text-muted: #8a9099;
+  --accent: #1b64be; --accent-soft: #e6f0fc;
+  --series-1: #257de0; --grid: #e9ecf0;
+  --good: #0aac23; --good-text: #006c10; --warn: #b36b00; --crit: #dc3c3d;
+  --star: #f2a600;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111213; --surface-1: #191919; --surface-2: #222324; --border: #333537;
+    --text-primary: #efefef; --text-secondary: #a4a8ad; --text-muted: #7d8287;
+    --accent: #6aabf1; --accent-soft: #1d2a3a;
+    --series-1: #338ced; --grid: #2a2c2e;
+    --good-text: #3fcf55; --warn: #e0a030;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text-primary); }
+header { padding: 16px 24px; background: var(--surface-1); border-bottom: 1px solid var(--border); display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 18px; margin: 0; }
+header .meta { color: var(--text-secondary); font-size: 13px; }
+header .spacer { flex: 1; }
+button, .btn { font: inherit; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
+button:hover, .btn:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+input[type=text], input[type=number], select { font: inherit; border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary); border-radius: 8px; padding: 6px 10px; width: 100%; }
+label { font-size: 12px; color: var(--text-secondary); display: block; margin-bottom: 4px; font-weight: 600; }
+.layout { display: grid; grid-template-columns: 320px 1fr; gap: 16px; padding: 16px 24px; align-items: start; }
+@media (max-width: 960px) { .layout { grid-template-columns: 1fr; } }
+.card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+.card h2 { font-size: 14px; margin: 0 0 12px; }
+.side .card + .card { margin-top: 12px; }
+.field { margin-bottom: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 2px 4px 2px 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.chip button { border: 0; background: transparent; color: inherit; padding: 0 6px; font-size: 14px; line-height: 1; }
+.sugg { position: relative; }
+.sugg ul { position: absolute; z-index: 20; left: 0; right: 0; top: 100%; margin: 4px 0 0; padding: 4px 0; list-style: none; background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px; max-height: 280px; overflow: auto; box-shadow: 0 8px 24px rgba(0,0,0,.12); }
+.sugg li { padding: 6px 10px; cursor: pointer; display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.sugg li:hover, .sugg li.on { background: var(--accent-soft); }
+.sugg li span { color: var(--text-muted); font-size: 12px; white-space: nowrap; }
+.check { display: flex; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; color: var(--text-primary); font-weight: 400; }
+.hint { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+.weights .row { display: grid; grid-template-columns: 1fr 120px 28px; gap: 8px; align-items: center; font-size: 13px; margin: 4px 0; }
+.weights output { text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 700px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+.tile .v { font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.tile .k { font-size: 12px; color: var(--text-secondary); }
+.charts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }
+@media (max-width: 1200px) { .charts { grid-template-columns: 1fr; } }
+.bars { display: flex; flex-direction: column; gap: 4px; }
+.bar { display: grid; grid-template-columns: 46% 1fr 56px; gap: 8px; align-items: center; font-size: 12px; cursor: pointer; padding: 2px 0; border-radius: 6px; }
+.bar:hover { background: var(--surface-2); }
+.bar.on { background: var(--accent-soft); }
+.bar .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-primary); }
+.bar .track { height: 10px; }
+.bar .fill { height: 10px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 2px; }
+.bar .val { text-align: right; color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.chart-note { font-size: 12px; color: var(--text-muted); margin-top: 8px; }
+.toolbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.toolbar .grow { flex: 1; min-width: 200px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: left; font-size: 12px; color: var(--text-secondary); font-weight: 600; padding: 8px; border-bottom: 1px solid var(--border); cursor: pointer; white-space: nowrap; user-select: none; position: sticky; top: 0; background: var(--surface-1); }
+th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+td { padding: 8px; border-bottom: 1px solid var(--grid); vertical-align: top; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--surface-2); }
+.j { font-weight: 600; }
+.sub { color: var(--text-secondary); font-size: 12px; }
+.score { display: inline-block; min-width: 40px; text-align: center; border-radius: 6px; padding: 2px 6px; font-weight: 700; font-variant-numeric: tabular-nums; color: #fff; }
+.tag { display: inline-block; font-size: 11px; border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; color: var(--text-secondary); margin: 2px 4px 0 0; }
+.star { border: 0; background: transparent; font-size: 18px; color: var(--text-muted); padding: 0 4px; }
+.star.on { color: var(--star); }
+.pager { display: flex; gap: 8px; align-items: center; justify-content: flex-end; margin-top: 12px; color: var(--text-secondary); font-size: 13px; }
+.empty { text-align: center; padding: 48px 16px; color: var(--text-secondary); }
+.drop { border: 2px dashed var(--border); border-radius: 12px; padding: 40px; text-align: center; color: var(--text-secondary); margin: 24px; background: var(--surface-1); }
+.drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop h2 { color: var(--text-primary); }
+.drop ol { text-align: left; display: inline-block; margin: 12px auto; }
+#tip { position: fixed; pointer-events: none; z-index: 50; background: var(--surface-1); color: var(--text-primary); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.15); display: none; max-width: 340px; }
+dialog { border: 1px solid var(--border); border-radius: 12px; padding: 0; width: min(860px, 94vw); max-height: 88vh; background: var(--surface-1); color: var(--text-primary); }
+dialog::backdrop { background: rgba(0,0,0,.35); }
+.dlg-h { padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; gap: 12px; align-items: start; position: sticky; top: 0; background: var(--surface-1); }
+.dlg-b { padding: 16px 20px; overflow: auto; }
+.kv { display: grid; grid-template-columns: 170px 1fr; gap: 6px 12px; font-size: 13px; margin-bottom: 16px; }
+.kv div:nth-child(odd) { color: var(--text-secondary); }
+.breakdown { display: grid; grid-template-columns: 150px 1fr 70px; gap: 6px 10px; align-items: center; font-size: 12px; }
+.breakdown .track { background: var(--surface-2); height: 8px; border-radius: 4px; }
+.breakdown .fill { background: var(--series-1); height: 8px; border-radius: 4px; }
+.pend-list { columns: 2; font-size: 12px; margin: 0; padding-left: 18px; }
+.pend-list li.hit { font-weight: 700; color: var(--good-text); }
+.notice { background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; font-size: 12px; color: var(--text-primary); margin-bottom: 12px; }
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Analisa Formasi SSCASN</h1>
+  <span class="meta" id="meta">Belum ada data</span>
+  <span class="spacer"></span>
+  <label class="btn" style="margin:0;font-weight:400;color:var(--text-primary)">Muat file JSON…<input type="file" id="file" accept=".json,application/json" hidden></label>
+</header>
+
+<div id="dropzone" class="drop">
+  <h2>Muat data formasi</h2>
+  <p>Seret file <b>formasi_sscasn_*.json</b> ke sini, atau klik <b>Muat file JSON…</b> di kanan atas.</p>
+  <ol>
+    <li>Buka <b>sscasn.bkn.go.id/daftar-formasi</b> dan tunggu daftar formasi tampil.</li>
+    <li>Buka Console browser (F12 → Console).</li>
+    <li>Tempel isi file <b>1_export_formasi_sscasn.js</b>, tekan Enter.</li>
+    <li>File JSON terunduh → muat di sini.</li>
+  </ol>
+  <p class="hint">Data hanya diproses di browser ini (tidak dikirim ke mana pun) dan disimpan di cache lokal supaya tidak perlu dimuat ulang.</p>
+</div>
+
+<div class="layout hidden" id="app">
+  <aside class="side">
+    <div class="card">
+      <h2>Profil kamu</h2>
+      <div class="field">
+        <label for="pendQ">Pendidikan / jurusan (sesuai ijazah)</label>
+        <div class="sugg">
+          <input type="text" id="pendQ" placeholder="ketik mis. informatika, akuntansi, s-1 hukum" autocomplete="off">
+          <ul id="pendSugg" class="hidden"></ul>
+        </div>
+        <div class="chips" id="pendChips"></div>
+        <div class="hint">Pilih nama jurusan persis seperti di daftar. Boleh lebih dari satu (mis. variasi penulisan nama prodi). Kosongkan untuk melihat semua formasi.</div>
+      </div>
+      <div class="field">
+        <label for="usia">Usia saat pendaftaran (tahun)</label>
+        <input type="number" id="usia" min="15" max="70" placeholder="mis. 25">
+      </div>
+      <div class="field" id="jenisBox">
+        <label>Jenis formasi yang bisa kamu lamar</label>
+      </div>
+      <div class="field">
+        <label class="check"><input type="checkbox" id="hideStr"> Sembunyikan formasi yang wajib STR</label>
+        <label class="check"><input type="checkbox" id="showNoPend"> Tampilkan formasi tanpa info jurusan</label>
+        <div class="hint">Formasi Sekolah Rakyat tidak mencantumkan jurusan di data ini; cek syaratnya langsung di SSCASN.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Filter</h2>
+      <div class="field"><label for="fEvent">Seleksi</label><select id="fEvent"></select></div>
+      <div class="field"><label for="fInstansi">Instansi</label><select id="fInstansi"></select></div>
+      <div class="field"><label for="fPulau">Pulau / wilayah</label><select id="fPulau"></select></div>
+      <div class="field"><label for="fProv">Provinsi</label><select id="fProv"></select></div>
+      <div class="field"><label for="fJenjang">Jenjang pendidikan</label><select id="fJenjang"></select></div>
+      <div class="field"><label for="fMinKuota">Kuota minimal</label><input type="number" id="fMinKuota" min="1" placeholder="1"></div>
+      <button id="reset">Reset filter</button>
+    </div>
+
+    <div class="card weights">
+      <h2>Bobot skor peluang</h2>
+      <div class="row"><span>Kuota besar</span><input type="range" min="0" max="50" id="wKuota"><output id="owKuota"></output></div>
+      <div class="row"><span>Jurusan spesifik</span><input type="range" min="0" max="50" id="wJur"><output id="owJur"></output></div>
+      <div class="row"><span>Wilayah sepi peminat</span><input type="range" min="0" max="50" id="wWil"><output id="owWil"></output></div>
+      <div class="row"><span>Instansi kurang populer</span><input type="range" min="0" max="50" id="wIns"><output id="owIns"></output></div>
+      <div class="row"><span>Formasi khusus</span><input type="range" min="0" max="50" id="wKhusus"><output id="owKhusus"></output></div>
+      <div class="hint">Jumlah pelamar tidak dipublikasikan di halaman formasi, jadi skor ini <b>perkiraan</b> dari faktor yang biasanya menentukan tingkat persaingan. Atur bobot sesuai prioritasmu.</div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="tiles">
+      <div class="card tile"><div class="v" id="tFormasi">0</div><div class="k">formasi cocok</div></div>
+      <div class="card tile"><div class="v" id="tKuota">0</div><div class="k">total kuota (kebutuhan)</div></div>
+      <div class="card tile"><div class="v" id="tInstansi">0</div><div class="k">instansi</div></div>
+      <div class="card tile"><div class="v" id="tGaji">–</div><div class="k">median penghasilan maks./bulan</div></div>
+    </div>
+
+    <div class="charts">
+      <div class="card"><h2>Kuota per pulau / wilayah</h2><div class="bars" id="cPulau"></div><div class="chart-note">Klik baris untuk memfilter.</div></div>
+      <div class="card"><h2>Kuota per instansi (10 teratas)</h2><div class="bars" id="cInstansi"></div><div class="chart-note">Klik baris untuk memfilter.</div></div>
+      <div class="card"><h2>Kuota per jabatan (10 teratas)</h2><div class="bars" id="cJabatan"></div><div class="chart-note">Klik baris untuk mencari jabatan itu.</div></div>
+    </div>
+
+    <div class="card">
+      <div class="toolbar">
+        <input type="text" id="q" class="grow" placeholder="Cari jabatan, instansi, atau lokasi (mis. puskesmas, malang, pranata komputer)…">
+        <label class="check" style="margin:0"><input type="checkbox" id="onlyStar"> Hanya shortlist ★ (<span id="nStar">0</span>)</label>
+        <button id="csv">Unduh CSV</button>
+      </div>
+      <div class="notice" id="notice"></div>
+      <div style="overflow:auto">
+        <table>
+          <thead><tr>
+            <th></th>
+            <th class="num" data-s="skor">Skor ▾</th>
+            <th data-s="jabatan">Jabatan · Instansi</th>
+            <th data-s="prov">Lokasi</th>
+            <th class="num" data-s="kuota">Kuota</th>
+            <th class="num" data-s="nJurSort" title="Jumlah nama jurusan yang diterima formasi ini">Jurusan diterima</th>
+            <th class="num" data-s="gaji_max">Penghasilan maks.</th>
+          </tr></thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div class="empty hidden" id="empty">Tidak ada formasi yang cocok. Coba kurangi filter atau tambah variasi nama jurusan.</div>
+      <div class="pager"><span id="pinfo"></span><button id="prev">‹ Sebelumnya</button><button id="next">Berikutnya ›</button></div>
+    </div>
+  </main>
+</div>
+
+<div id="tip"></div>
+<dialog id="dlg"><div class="dlg-h"><div style="flex:1" id="dlgTitle"></div><button id="dlgStar" class="star">☆</button><button id="dlgClose">Tutup</button></div><div class="dlg-b" id="dlgBody"></div></dialog>
+
+<script>
+"use strict";
+/* ============ Kamus wilayah ============ */
+const WILAYAH = {
+"ACEH": "Aceh,Nanggroe Aceh Darussalam,Simeulue,Aceh Singkil,Aceh Selatan,Aceh Tenggara,Aceh Timur,Aceh Tengah,Aceh Barat,Aceh Besar,Pidie,Bireuen,Aceh Utara,Aceh Barat Daya,Gayo Lues,Aceh Tamiang,Nagan Raya,Aceh Jaya,Bener Meriah,Pidie Jaya,Banda Aceh,Sabang,Langsa,Lhokseumawe,Subulussalam,Meulaboh,Takengon,Syiah Kuala,Malikussaleh,Teuku Umar,Ar-Raniry,Ar Raniry,Gunung Leuser,Polda Aceh",
+"SUMATERA UTARA": "Sumatera Utara,Sumut,Nias,Mandailing Natal,Tapanuli Selatan,Tapanuli Tengah,Tapanuli Utara,Toba,Toba Samosir,Labuhanbatu,Labuhan Batu,Asahan,Simalungun,Dairi,Karo,Deli Serdang,Langkat,Nias Selatan,Humbang Hasundutan,Pakpak Bharat,Samosir,Serdang Bedagai,Batu Bara,Batubara,Padang Lawas Utara,Padang Lawas,Labuhanbatu Selatan,Labuhanbatu Utara,Nias Utara,Nias Barat,Sibolga,Tanjungbalai,Tanjung Balai,Pematangsiantar,Pematang Siantar,Tebing Tinggi,Medan,Binjai,Padangsidimpuan,Padang Sidempuan,Gunungsitoli,Balige,Kisaran,Rantauprapat,Sidikalang,Kabanjahe,Stabat,Lubuk Pakam,Batang Gadis,Belawan",
+"SUMATERA BARAT": "Sumatera Barat,Sumbar,Kepulauan Mentawai,Mentawai,Siberut,Pesisir Selatan,Solok,Sijunjung,Tanah Datar,Padang Pariaman,Agam,Lima Puluh Kota,Limapuluh Kota,Pasaman,Solok Selatan,Dharmasraya,Pasaman Barat,Padang,Sawahlunto,Padang Panjang,Padangpanjang,Bukittinggi,Payakumbuh,Pariaman,Batusangkar,Andalas,Imam Bonjol",
+"RIAU": "Riau,Kuantan Singingi,Indragiri Hulu,Indragiri Hilir,Pelalawan,Siak,Kampar,Rokan Hulu,Bengkalis,Rokan Hilir,Kepulauan Meranti,Pekanbaru,Dumai,Tesso Nilo,Sultan Syarif Kasim",
+"KEPULAUAN RIAU": "Kepulauan Riau,Kepri,Karimun,Bintan,Natuna,Lingga,Kepulauan Anambas,Anambas,Batam,Tanjungpinang,Tanjung Pinang,Raja Ali Haji",
+"JAMBI": "Jambi,Kerinci,Kerinci Seblat,Merangin,Sarolangun,Batanghari,Batang Hari,Muaro Jambi,Tanjung Jabung Timur,Tanjung Jabung Barat,Tebo,Bungo,Muara Bungo,Sungai Penuh,Sultan Thaha Saifuddin,Bukit Tiga Puluh,Bukit Duabelas",
+"SUMATERA SELATAN": "Sumatera Selatan,Sumsel,Ogan Komering Ulu,Ogan Komering Ilir,Muara Enim,Lahat,Musi Rawas,Musi Banyuasin,Banyuasin,Ogan Komering Ulu Selatan,Ogan Komering Ulu Timur,OKU Selatan,OKU Timur,Ogan Ilir,Empat Lawang,Penukal Abab Lematang Ilir,Musi Rawas Utara,Palembang,Prabumulih,Pagar Alam,Pagaralam,Lubuklinggau,Lubuk Linggau,Sriwijaya,Raden Fatah,Berbak Sembilang,Sembilang",
+"KEPULAUAN BANGKA BELITUNG": "Bangka Belitung,Babel,Bangka,Belitung,Bangka Barat,Bangka Tengah,Bangka Selatan,Belitung Timur,Pangkalpinang,Pangkal Pinang",
+"BENGKULU": "Bengkulu,Bengkulu Selatan,Rejang Lebong,Bengkulu Utara,Kaur,Seluma,Mukomuko,Muko Muko,Lebong,Kepahiang,Bengkulu Tengah",
+"LAMPUNG": "Lampung,Lampung Barat,Tanggamus,Lampung Selatan,Lampung Timur,Lampung Tengah,Lampung Utara,Way Kanan,Tulang Bawang,Tulangbawang,Pesawaran,Pringsewu,Mesuji,Tulang Bawang Barat,Pesisir Barat,Bandar Lampung,Kota Metro,Raden Intan,Way Kambas,Bukit Barisan Selatan,Institut Teknologi Sumatera",
+"DKI JAKARTA": "DKI Jakarta,Jakarta,Jakarta Pusat,Jakarta Utara,Jakarta Barat,Jakarta Selatan,Jakarta Timur,Kepulauan Seribu,Metro Jaya,Polda Metro Jaya,Media Kreatif,STIK Lemdiklat",
+"JAWA BARAT": "Jawa Barat,Jabar,Bogor,Sukabumi,Cianjur,Bandung,Garut,Tasikmalaya,Ciamis,Kuningan,Cirebon,Majalengka,Sumedang,Indramayu,Subang,Purwakarta,Karawang,Bekasi,Bandung Barat,Pangandaran,Depok,Cimahi,Kota Banjar,Padjadjaran,Siliwangi,Pendidikan Indonesia,Sunan Gunung Djati,Citarum,Ciliwung,Gunung Gede Pangrango,Halimun Salak,Gunung Ciremai,Jatinangor,Cibinong,Sentul,Universitas Indonesia",
+"BANTEN": "Banten,Pandeglang,Lebak,Tangerang,Serang,Cilegon,Tangerang Selatan,Sultan Ageng Tirtayasa,Ujung Kulon,Syarif Hidayatullah,Ciputat,Serpong,Universitas Terbuka",
+"JAWA TENGAH": "Jawa Tengah,Jateng,Cilacap,Banyumas,Purbalingga,Banjarnegara,Kebumen,Purworejo,Wonosobo,Magelang,Boyolali,Klaten,Sukoharjo,Wonogiri,Karanganyar,Sragen,Grobogan,Blora,Rembang,Pati,Kudus,Jepara,Demak,Semarang,Temanggung,Kendal,Batang,Pekalongan,Pemalang,Tegal,Brebes,Salatiga,Surakarta,Solo,Purwokerto,Diponegoro,Sebelas Maret,Jenderal Soedirman,Tidar,Walisongo,Karimunjawa,Karimun Jawa,Gunung Merbabu,Nusakambangan,Baturraden,Baturaden",
+"DI YOGYAKARTA": "Yogyakarta,Jogjakarta,Jogja,Daerah Istimewa Yogyakarta,DIY,Kulon Progo,Kulonprogo,Bantul,Gunungkidul,Gunung Kidul,Sleman,Gadjah Mada,Sunan Kalijaga,Gunung Merapi,Wates",
+"JAWA TIMUR": "Jawa Timur,Jatim,Pacitan,Ponorogo,Trenggalek,Tulungagung,Blitar,Kediri,Malang,Lumajang,Jember,Banyuwangi,Bondowoso,Situbondo,Probolinggo,Pasuruan,Sidoarjo,Mojokerto,Jombang,Nganjuk,Madiun,Magetan,Ngawi,Bojonegoro,Tuban,Lamongan,Gresik,Bangkalan,Sampang,Pamekasan,Sumenep,Surabaya,Kota Batu,Brawijaya,Airlangga,Sepuluh Nopember,Trunojoyo,Madura,Sunan Ampel,Bromo Tengger Semeru,Baluran,Alas Purwo,Meru Betiri,Lawang,Campurdarat,Grati",
+"BALI": "Bali,Jembrana,Tabanan,Badung,Gianyar,Klungkung,Bangli,Karangasem,Buleleng,Denpasar,Udayana,Pendidikan Ganesha,Singaraja,Bali Barat",
+"NUSA TENGGARA BARAT": "Nusa Tenggara Barat,NTB,Lombok,Lombok Barat,Lombok Tengah,Lombok Timur,Lombok Utara,Sumbawa,Sumbawa Barat,Dompu,Bima,Mataram,Rinjani,Gunung Tambora,Tambora",
+"NUSA TENGGARA TIMUR": "Nusa Tenggara Timur,NTT,Sumba,Sumba Barat,Sumba Timur,Kupang,Timor Tengah Selatan,Timor Tengah Utara,Belu,Alor,Lembata,Flores,Flores Timur,Sikka,Ende,Ngada,Manggarai,Rote Ndao,Rote,Manggarai Barat,Sumba Tengah,Sumba Barat Daya,Nagekeo,Manggarai Timur,Sabu Raijua,Malaka,Labuan Bajo,Komodo,Nusa Cendana,Maumere,Atambua,Waingapu,Kefamenanu,Kelimutu,Matalawa,Manupeu Tanah Daru,Laiwangi Wanggameti,Bajawa,Ruteng",
+"KALIMANTAN BARAT": "Kalimantan Barat,Kalbar,Sambas,Bengkayang,Landak,Mempawah,Sanggau,Ketapang,Sintang,Kapuas Hulu,Sekadau,Melawi,Kayong Utara,Kubu Raya,Pontianak,Singkawang,Tanjungpura,Betung Kerihun,Danau Sentarum,Gunung Palung,Putussibau",
+"KALIMANTAN TENGAH": "Kalimantan Tengah,Kalteng,Kotawaringin Barat,Kotawaringin Timur,Kapuas,Barito Selatan,Barito Utara,Sukamara,Lamandau,Seruyan,Katingan,Pulang Pisau,Gunung Mas,Barito Timur,Murung Raya,Palangka Raya,Palangkaraya,Sampit,Pangkalan Bun,Muara Teweh,Tanjung Puting,Sebangau,Bukit Baka Bukit Raya",
+"KALIMANTAN SELATAN": "Kalimantan Selatan,Kalsel,Tanah Laut,Kotabaru,Kab. Banjar,Kabupaten Banjar,Barito Kuala,Tapin,Hulu Sungai Selatan,Hulu Sungai Tengah,Hulu Sungai Utara,Tabalong,Tanah Bumbu,Balangan,Banjarmasin,Banjarbaru,Banjar Baru,Lambung Mangkurat,Antasari",
+"KALIMANTAN TIMUR": "Kalimantan Timur,Kaltim,Paser,Kutai Barat,Kutai Kartanegara,Kutai Kertanegara,Kutai Timur,Kutai,Berau,Penajam Paser Utara,Mahakam Ulu,Balikpapan,Samarinda,Bontang,Mulawarman,Tenggarong,Aji Muhammad Idris",
+"KALIMANTAN UTARA": "Kalimantan Utara,Kaltara,Malinau,Bulungan,Tana Tidung,Nunukan,Tarakan,Tanjung Selor,Kayan Mentarang,Borneo Tarakan",
+"SULAWESI UTARA": "Sulawesi Utara,Sulut,Bolaang Mongondow,Minahasa,Kepulauan Sangihe,Sangihe,Kepulauan Talaud,Talaud,Minahasa Selatan,Minahasa Utara,Bolaang Mongondow Utara,Siau Tagulandang Biaro,Sitaro,Minahasa Tenggara,Bolaang Mongondow Selatan,Bolaang Mongondow Timur,Manado,Bitung,Tomohon,Kotamobagu,Sam Ratulangi,Amurang,Bunaken,Bogani Nani Wartabone",
+"SULAWESI TENGAH": "Sulawesi Tengah,Sulteng,Banggai Kepulauan,Banggai,Morowali,Poso,Donggala,Tolitoli,Toli-Toli,Buol,Parigi Moutong,Tojo Una-Una,Tojo Una Una,Sigi,Banggai Laut,Morowali Utara,Palu,Tadulako,Luwuk,Lore Lindu,Togean,Datokarama",
+"SULAWESI SELATAN": "Sulawesi Selatan,Sulsel,Kepulauan Selayar,Selayar,Bulukumba,Bantaeng,Jeneponto,Takalar,Gowa,Sinjai,Maros,Pangkajene,Pangkep,Barru,Bone,Soppeng,Wajo,Sidenreng Rappang,Sidrap,Pinrang,Enrekang,Luwu,Tana Toraja,Toraja,Luwu Utara,Luwu Timur,Toraja Utara,Makassar,Parepare,Pare-Pare,Pare Pare,Palopo,Hasanuddin,Alauddin,Bantimurung Bulusaraung,Taka Bonerate,Watampone,Ujung Pandang",
+"SULAWESI TENGGARA": "Sulawesi Tenggara,Sultra,Buton,Muna,Konawe,Kolaka,Konawe Selatan,Bombana,Wakatobi,Kolaka Utara,Buton Utara,Konawe Utara,Kolaka Timur,Konawe Kepulauan,Muna Barat,Buton Tengah,Buton Selatan,Kendari,Baubau,Bau-Bau,Halu Oleo,Rawa Aopa Watumohai,Sembilanbelas November",
+"GORONTALO": "Gorontalo,Boalemo,Pohuwato,Bone Bolango,Gorontalo Utara,Sultan Amai,Popayato",
+"SULAWESI BARAT": "Sulawesi Barat,Sulbar,Majene,Polewali Mandar,Polewali,Mamasa,Mamuju,Pasangkayu,Mamuju Utara,Mamuju Tengah,Gandang Dewata",
+"MALUKU": "Maluku,Kepulauan Tanimbar,Maluku Tenggara Barat,Maluku Tenggara,Maluku Tengah,Buru,Kepulauan Aru,Seram,Seram Bagian Barat,Seram Bagian Timur,Maluku Barat Daya,Buru Selatan,Ambon,Tual,Pattimura,Masohi,Manusela,Saumlaki,Dobo",
+"MALUKU UTARA": "Maluku Utara,Malut,Halmahera,Halmahera Barat,Halmahera Tengah,Kepulauan Sula,Halmahera Selatan,Halmahera Utara,Halmahera Timur,Pulau Morotai,Morotai,Pulau Taliabu,Taliabu,Ternate,Tidore,Tidore Kepulauan,Sofifi,Khairun,Aketajawe Lolobata,Labuha,Tobelo",
+"PAPUA": "Papua,Jayapura,Kepulauan Yapen,Yapen,Biak,Biak Numfor,Sarmi,Keerom,Waropen,Supiori,Mamberamo Raya,Cenderawasih,Cendrawasih",
+"PAPUA SELATAN": "Papua Selatan,Merauke,Boven Digoel,Mappi,Asmat,Musamus,Wasur",
+"PAPUA TENGAH": "Papua Tengah,Nabire,Puncak Jaya,Paniai,Mimika,Kab. Puncak,Kabupaten Puncak,Dogiyai,Intan Jaya,Deiyai,Timika,Lorentz",
+"PAPUA PEGUNUNGAN": "Papua Pegunungan,Jayawijaya,Pegunungan Bintang,Yahukimo,Tolikara,Mamberamo Tengah,Yalimo,Lanny Jaya,Nduga,Wamena",
+"PAPUA BARAT": "Papua Barat,Pabar,Fakfak,Fak-Fak,Kaimana,Teluk Wondama,Teluk Bintuni,Manokwari,Manokwari Selatan,Pegunungan Arfak,Teluk Cenderawasih",
+"PAPUA BARAT DAYA": "Papua Barat Daya,Sorong,Sorong Selatan,Raja Ampat,Tambrauw,Maybrat"
+};
+const PULAU_OF = {
+  "ACEH":"Sumatera","SUMATERA UTARA":"Sumatera","SUMATERA BARAT":"Sumatera","RIAU":"Sumatera","KEPULAUAN RIAU":"Sumatera","JAMBI":"Sumatera","SUMATERA SELATAN":"Sumatera","KEPULAUAN BANGKA BELITUNG":"Sumatera","BENGKULU":"Sumatera","LAMPUNG":"Sumatera",
+  "DKI JAKARTA":"Jawa","JAWA BARAT":"Jawa","BANTEN":"Jawa","JAWA TENGAH":"Jawa","DI YOGYAKARTA":"Jawa","JAWA TIMUR":"Jawa",
+  "BALI":"Bali & Nusa Tenggara","NUSA TENGGARA BARAT":"Bali & Nusa Tenggara","NUSA TENGGARA TIMUR":"Bali & Nusa Tenggara",
+  "KALIMANTAN BARAT":"Kalimantan","KALIMANTAN TENGAH":"Kalimantan","KALIMANTAN SELATAN":"Kalimantan","KALIMANTAN TIMUR":"Kalimantan","KALIMANTAN UTARA":"Kalimantan",
+  "SULAWESI UTARA":"Sulawesi","SULAWESI TENGAH":"Sulawesi","SULAWESI SELATAN":"Sulawesi","SULAWESI TENGGARA":"Sulawesi","GORONTALO":"Sulawesi","SULAWESI BARAT":"Sulawesi",
+  "MALUKU":"Maluku","MALUKU UTARA":"Maluku",
+  "PAPUA":"Papua","PAPUA SELATAN":"Papua","PAPUA TENGAH":"Papua","PAPUA PEGUNUNGAN":"Papua","PAPUA BARAT":"Papua","PAPUA BARAT DAYA":"Papua"
+};
+/* Perkiraan tingkat persaingan wilayah (0 = sangat ramai peminat, 1 = sepi). Heuristik. */
+const SKOR_PULAU = { "Jawa":0.2, "Bali & Nusa Tenggara":0.55, "Sumatera":0.5, "Kalimantan":0.65, "Sulawesi":0.6, "Maluku":0.85, "Papua":0.95 };
+const SKOR_PROV = { "DKI JAKARTA":0.1, "JAWA BARAT":0.15, "DI YOGYAKARTA":0.15, "JAWA TIMUR":0.2, "JAWA TENGAH":0.2, "BANTEN":0.2, "BALI":0.3,
+  "NUSA TENGGARA BARAT":0.55, "NUSA TENGGARA TIMUR":0.75, "SUMATERA UTARA":0.4, "SUMATERA BARAT":0.45, "SUMATERA SELATAN":0.45, "LAMPUNG":0.45, "RIAU":0.45,
+  "KALIMANTAN UTARA":0.75, "SULAWESI SELATAN":0.45, "SULAWESI BARAT":0.7, "GORONTALO":0.65, "SULAWESI TENGGARA":0.65 };
+const SKOR_WIL_TIDAK_TAHU = 0.25; // umumnya kantor pusat (Jabodetabek)
+/* Perkiraan popularitas instansi (0 = sangat diminati). Heuristik, bisa kamu ubah. */
+const SKOR_INSTANSI = [
+  [/keuangan$|luar negeri|pemeriksa keuangan|pengawasan keuangan|kejaksaan|mahkamah agung|siber dan sandi|intelijen/i, 0.15],
+  [/kementerian hukum|hak asasi|pusat statistik|imigrasi|kepolisian/i, 0.4],
+];
+const SKOR_INSTANSI_LAIN = 0.7;
+
+const ISLAND_WORDS = [["NUSA TENGGARA","Bali & Nusa Tenggara"],["SUMATERA","Sumatera"],["SUMATRA","Sumatera"],["JAWA","Jawa"],["BALI","Bali & Nusa Tenggara"],["KALIMANTAN","Kalimantan"],["SULAWESI","Sulawesi"],["MALUKU","Maluku"],["PAPUA","Papua"]];
+
+const KEYMAP = new Map();
+for (const [prov, list] of Object.entries(WILAYAH)) for (const k of list.split(",")) { const kk = k.trim().toUpperCase(); if (kk) KEYMAP.set(kk, prov); }
+const KEYS = [...KEYMAP.keys()].sort((a, b) => b.length - a.length);
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const KEY_RE = new RegExp("(?<![A-Z0-9])(" + KEYS.map(esc).join("|") + ")(?![A-Z0-9])", "g");
+const REGION_RE = /(?:WILAYAH|REGIONAL)\s+([A-Z ,&]+?)(?=\s*(?:\||$|SEKSI|\())/g;
+
+function normLok(s) { return (s || "").toUpperCase().replace(/\bKAB\s+/g, "KAB. ").replace(/\s+/g, " "); }
+function longestKey(L) {
+  let best = null;
+  for (const m of L.matchAll(KEY_RE)) if (!best || m[1].length > best.length) best = m[1];
+  return best;
+}
+function detectWilayah(lokasi) {
+  const L = normLok(lokasi);
+  for (const m of L.matchAll(REGION_RE)) {
+    const t = m[1].trim();
+    const k = longestKey(t);
+    if (k && k === t) continue; // nama provinsi biasa, mis. "Wilayah Sumatera Utara"
+    const isl = [];
+    let rest = " " + t + " ";
+    for (const [w, p] of ISLAND_WORDS) if (rest.includes(" " + w) || rest.includes("," + w)) { if (!isl.includes(p)) isl.push(p); rest = rest.split(w).join(" "); }
+    if (isl.length) return { prov: "Lintas provinsi: " + isl.join(", "), pulau: isl.length === 1 ? isl[0] : "Lintas pulau", islands: isl, lintas: true };
+  }
+  const k = longestKey(L);
+  if (k) { const prov = KEYMAP.get(k); return { prov, pulau: PULAU_OF[prov], islands: [PULAU_OF[prov]], lintas: false }; }
+  return { prov: "Tidak terdeteksi", pulau: "Tidak terdeteksi", islands: [], lintas: false };
+}
+function skorWilayah(w) {
+  if (w.lintas) return w.islands.reduce((s, p) => s + SKOR_PULAU[p], 0) / w.islands.length;
+  if (!w.islands.length) return SKOR_WIL_TIDAK_TAHU;
+  return SKOR_PROV[w.prov] ?? SKOR_PULAU[w.pulau];
+}
+function skorInstansi(nama) { for (const [re, v] of SKOR_INSTANSI) if (re.test(nama)) return v; return SKOR_INSTANSI_LAIN; }
+
+/* ============ Pencocokan jurusan (logika yang sama dengan situs SSCASN) ============ */
+const SEMUA = "SEMUA JURUSAN";
+function splitPend(s) { const out = []; let d = 0, cur = ""; for (const ch of s || "") { if (ch === "(") d++; else if (ch === ")") d = Math.max(0, d - 1); if ((ch === "|" || ch === "/") && d === 0) { out.push(cur); cur = ""; } else cur += ch; } out.push(cur); return out.map(x => normP(x)).filter(Boolean); }
+function normP(s) { return (s || "").trim().toUpperCase().replace(/\s+/g, " "); }
+function jj(s) { const i = s.indexOf(" "); return i === -1 ? [s, ""] : [s.slice(0, i), s.slice(i + 1).trim()]; }
+function pendMatch(a, b) { if (a === b) return true; const [ja, ra] = jj(a), [jb, rb] = jj(b); return ja === jb && (ra === SEMUA || rb === SEMUA); }
+
+/* ============ Muat & normalisasi data ============ */
+let ROWS = [], TOKENS = [], META = {};
+function parseData(obj) {
+  let rows;
+  if (obj && obj.format === "sscasn-formasi-v2") {
+    const C = obj.cols, D = obj.dict;
+    const persCache = new Map();
+    rows = obj.data.map(a => { const r = {}; C.forEach((c, i) => r[c] = D[c] ? D[c][a[i]] : a[i]); return r; });
+    for (const r of rows) { let p = persCache.get(r.persyaratan); if (!p) { try { p = JSON.parse(r.persyaratan || "[]"); } catch { p = []; } persCache.set(r.persyaratan, p); } r.persyaratan = p; }
+    META = { diambil: obj.diambil, sumber: obj.sumber };
+  } else {
+    const arr = Array.isArray(obj) ? obj : (obj && Array.isArray(obj.data) ? obj.data : null);
+    if (!arr) throw new Error("Format file tidak dikenali.");
+    rows = arr.map(x => ({ id: x.id, event: x.nama_event, instansi: x.instansi, jabatan: x.nama_jabatan, lokasi: x.lokasi_formasi || "", jenis_formasi: x.jenis_formasi, jenis_pengadaan: x.jenis_pengadaan,
+      kuota: x.jumlah || 0, pendidikan: x.nama_pendidikan || "", jenjang: x.group_pendidikan || "", gaji_min: x.penghasilan_min || 0, gaji_max: x.penghasilan_max || 0, usia_min: x.usia_min, usia_max: x.usia_max,
+      butuh_str: x.is_butuh_str == 1, disabilitas: x.is_disabilitas == 1, jobdesc: x.jobdesc || "", persyaratan: (x.persyaratan || []).map(p => p.nama || "") }));
+    META = { diambil: null, sumber: "file API" };
+  }
+  const tokCount = new Map();
+  const wilCache = new Map();
+  for (const r of rows) {
+    r.lokasi = (r.lokasi || "").replace(/\s+/g, " ").trim();
+    r.tok = splitPend(r.pendidikan);
+    r.nJur = r.tok.length;
+    r.terbuka = r.tok.some(t => /SEMUA JURUSAN|SEDERAJAT$/.test(t)); // terbuka untuk semua jurusan → paling ramai
+    r.nJurSort = r.terbuka ? 9999 : r.nJur;
+    for (const t of new Set(r.tok)) tokCount.set(t, (tokCount.get(t) || 0) + 1);
+    let w = wilCache.get(r.lokasi); if (!w) { w = detectWilayah(r.lokasi); wilCache.set(r.lokasi, w); }
+    r.prov = w.prov; r.pulau = w.pulau; r.sWil = skorWilayah(w);
+    r.sIns = skorInstansi(r.instansi || "");
+    r.jenjang = r.jenjang || "(tidak tercantum)";
+    r.cari = ((r.jabatan || "") + " " + (r.instansi || "") + " " + r.lokasi + " " + r.prov).toUpperCase();
+  }
+  TOKENS = [...tokCount.entries()].sort((a, b) => b[1] - a[1]);
+  ROWS = rows;
+}
+
+/* ============ State ============ */
+const DEF_W = { wKuota: 35, wJur: 20, wWil: 25, wIns: 15, wKhusus: 5 };
+const LS = "sscasn-analisa-v1";
+let S = Object.assign({ pend: [], usia: "", jenis: [], hideStr: false, showNoPend: false, w: { ...DEF_W }, star: [] }, JSON.parse(localStorage.getItem(LS) || "{}"));
+S.w = Object.assign({ ...DEF_W }, S.w);
+const F = { event: "", instansi: "", pulau: "", prov: "", jenjang: "", minKuota: "", q: "", onlyStar: false };
+let sortKey = "skor", sortDir = -1, page = 0, FILTERED = [];
+const PAGE = 50;
+const save = () => localStorage.setItem(LS, JSON.stringify(S));
+const $ = id => document.getElementById(id);
+const fmt = n => (n || 0).toLocaleString("id-ID");
+const rp = n => n ? "Rp" + (n / 1e6).toLocaleString("id-ID", { maximumFractionDigits: 1 }) + " jt" : "–";
+const escH = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ============ Skor ============ */
+function komponen(r) {
+  const k = Math.min(1, Math.log(1 + r.kuota) / Math.log(51));
+  const j = r.terbuka ? 0 : r.nJur ? Math.max(0, 1 - Math.log(r.nJur) / Math.log(60)) : 0.3;
+  const khusus = r.jenis_formasi && r.jenis_formasi !== "UMUM" ? 1 : 0;
+  return { kuota: k, jur: j, wil: r.sWil, ins: r.sIns, khusus };
+}
+function hitungSkor() {
+  const w = S.w, tot = w.wKuota + w.wJur + w.wWil + w.wIns + w.wKhusus || 1;
+  for (const r of ROWS) { const c = komponen(r); r.skor = Math.round(100 * (c.kuota * w.wKuota + c.jur * w.wJur + c.wil * w.wWil + c.ins * w.wIns + c.khusus * w.wKhusus) / tot); }
+}
+
+/* ============ Filter ============ */
+function cocokPend(r) {
+  if (!S.pend.length) return true;
+  if (!r.tok.length) return S.showNoPend;
+  for (const t of r.tok) for (const p of S.pend) if (pendMatch(p, t)) return true;
+  return false;
+}
+function terapkan(skipDim) {
+  const usia = parseInt(S.usia, 10), minK = parseInt(F.minKuota, 10) || 0, q = F.q.trim().toUpperCase();
+  const star = new Set(S.star);
+  return ROWS.filter(r => {
+    if (r.jenis_formasi !== "UMUM" && !S.jenis.includes(r.jenis_formasi)) return false;
+    if (S.hideStr && r.butuh_str) return false;
+    if (!S.showNoPend && !r.tok.length) return false;
+    if (!cocokPend(r)) return false;
+    if (usia && ((r.usia_min && usia < r.usia_min) || (r.usia_max && usia > r.usia_max))) return false;
+    if (F.event && r.event !== F.event) return false;
+    if (F.instansi && r.instansi !== F.instansi && skipDim !== "instansi") return false;
+    if (F.pulau && r.pulau !== F.pulau && skipDim !== "pulau") return false;
+    if (F.prov && r.prov !== F.prov) return false;
+    if (F.jenjang && r.jenjang !== F.jenjang) return false;
+    if (minK && r.kuota < minK) return false;
+    if (q && !q.split(/\s+/).every(w => r.cari.includes(w))) return false;
+    if (F.onlyStar && !star.has(r.id)) return false;
+    return true;
+  });
+}
+
+/* ============ Render ============ */
+function warnaSkor(v) { // satu hue (biru) light→dark sesuai besaran
+  const steps = ["#84b9f3", "#6aabf1", "#519ced", "#338ced", "#257de0", "#2370cd", "#1b64be", "#1757ac", "#0f4a96"];
+  return steps[Math.max(0, Math.min(steps.length - 1, Math.floor(v / 100 * steps.length)))];
+}
+function agg(rows, key) { const m = new Map(); for (const r of rows) { const k = r[key]; const o = m.get(k) || { k, kuota: 0, n: 0 }; o.kuota += r.kuota; o.n++; m.set(k, o); } return [...m.values()].sort((a, b) => b.kuota - a.kuota); }
+function bars(el, data, active, onClick, limit) {
+  const d = limit ? data.slice(0, limit) : data;
+  const max = Math.max(1, ...d.map(x => x.kuota));
+  el.innerHTML = d.length ? d.map((x, i) => `<div class="bar${active === x.k ? " on" : ""}" data-i="${i}"><span class="nm">${escH(x.k)}</span><span class="track"><span class="fill" style="display:block;width:${(x.kuota / max * 100).toFixed(1)}%"></span></span><span class="val">${fmt(x.kuota)}</span></div>`).join("") : `<div class="sub">Tidak ada data</div>`;
+  el.querySelectorAll(".bar").forEach(b => {
+    const x = d[+b.dataset.i];
+    b.onmousemove = e => tip(e, `<b>${escH(x.k)}</b><br>Kuota: ${fmt(x.kuota)}<br>Formasi: ${fmt(x.n)}`);
+    b.onmouseleave = () => tip(null);
+    b.onclick = () => { tip(null); onClick(x.k); };
+  });
+}
+function tip(e, html) { const t = $("tip"); if (!e) { t.style.display = "none"; return; } t.innerHTML = html; t.style.display = "block"; t.style.left = Math.min(innerWidth - 350, e.clientX + 14) + "px"; t.style.top = (e.clientY + 14) + "px"; }
+
+function render() {
+  FILTERED = terapkan();
+  const dir = sortDir, k = sortKey;
+  FILTERED.sort((a, b) => { const x = a[k], y = b[k]; return (typeof x === "string" ? x.localeCompare(y) : (x || 0) - (y || 0)) * dir || (b.kuota - a.kuota); });
+  const tot = FILTERED.reduce((s, r) => s + r.kuota, 0);
+  $("tFormasi").textContent = fmt(FILTERED.length);
+  $("tKuota").textContent = fmt(tot);
+  $("tInstansi").textContent = fmt(new Set(FILTERED.map(r => r.instansi)).size);
+  const g = FILTERED.map(r => r.gaji_max).filter(Boolean).sort((a, b) => a - b);
+  $("tGaji").textContent = g.length ? rp(g[Math.floor(g.length / 2)]) : "–";
+
+  bars($("cPulau"), agg(terapkan("pulau"), "pulau"), F.pulau, v => { F.pulau = F.pulau === v ? "" : v; F.prov = ""; syncFilters(); go(); });
+  bars($("cInstansi"), agg(terapkan("instansi"), "instansi"), F.instansi, v => { F.instansi = F.instansi === v ? "" : v; syncFilters(); go(); }, 10);
+  bars($("cJabatan"), agg(FILTERED, "jabatan"), null, v => { F.q = v; $("q").value = v; go(); }, 10);
+
+  const lintas = FILTERED.filter(r => r.prov.startsWith("Lintas")).length;
+  const notes = [];
+  if (!S.pend.length) notes.push("Belum memilih jurusan — semua formasi ditampilkan. Isi <b>Pendidikan / jurusan</b> di kiri agar daftar sesuai kualifikasimu.");
+  if (lintas) notes.push(`${fmt(lintas)} formasi berlokasi <b>lintas provinsi</b> (penempatan ditentukan instansi setelah lulus).`);
+  notes.push("Skor = perkiraan peluang relatif (0–100), bukan probabilitas lulus. Selalu cek syarat lengkap di SSCASN sebelum mendaftar — kamu hanya bisa memilih <b>satu</b> formasi.");
+  $("notice").innerHTML = notes.join(" ");
+
+  const pages = Math.max(1, Math.ceil(FILTERED.length / PAGE)); page = Math.min(page, pages - 1);
+  const slice = FILTERED.slice(page * PAGE, page * PAGE + PAGE);
+  const star = new Set(S.star);
+  $("tbody").innerHTML = slice.map(r => `<tr data-id="${escH(r.id)}">
+    <td><button class="star${star.has(r.id) ? " on" : ""}" data-star="${escH(r.id)}" title="Tambah ke shortlist">${star.has(r.id) ? "★" : "☆"}</button></td>
+    <td class="num"><span class="score" style="background:${warnaSkor(r.skor)}">${r.skor}</span></td>
+    <td><div class="j">${escH(r.jabatan)}</div><div class="sub">${escH(r.instansi)}</div>${r.jenis_formasi !== "UMUM" ? `<span class="tag">${escH(r.jenis_formasi)}</span>` : ""}${r.butuh_str ? `<span class="tag">Wajib STR</span>` : ""}<span class="tag">${escH(r.jenjang)}</span></td>
+    <td><div>${escH(r.prov)}</div><div class="sub" title="${escH(r.lokasi)}">${escH(r.lokasi.length > 90 ? r.lokasi.slice(0, 90) + "…" : r.lokasi)}</div></td>
+    <td class="num">${fmt(r.kuota)}</td>
+    <td class="num">${r.terbuka ? "semua" : (r.nJur || "–")}</td>
+    <td class="num">${rp(r.gaji_max)}</td></tr>`).join("");
+  $("empty").classList.toggle("hidden", FILTERED.length > 0);
+  $("pinfo").textContent = FILTERED.length ? `${fmt(page * PAGE + 1)}–${fmt(page * PAGE + slice.length)} dari ${fmt(FILTERED.length)}` : "";
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  $("nStar").textContent = S.star.length;
+  document.querySelectorAll("th[data-s]").forEach(th => { th.textContent = th.textContent.replace(/ [▾▴]$/, "") + (th.dataset.s === sortKey ? (sortDir < 0 ? " ▾" : " ▴") : ""); });
+}
+let tmr; function go() { page = 0; clearTimeout(tmr); tmr = setTimeout(render, 60); }
+
+/* ============ Kontrol ============ */
+function opts(sel, values, all, cur) { sel.innerHTML = `<option value="">${all}</option>` + values.map(v => `<option${v === cur ? " selected" : ""}>${escH(v)}</option>`).join(""); }
+function syncFilters() {
+  const uniq = (k, sortByCount) => { const m = new Map(); for (const r of ROWS) m.set(r[k], (m.get(r[k]) || 0) + r.kuota); return [...m.keys()].sort(sortByCount ? (a, b) => m.get(b) - m.get(a) : (a, b) => String(a).localeCompare(String(b))); };
+  opts($("fEvent"), uniq("event", true), "Semua seleksi", F.event);
+  opts($("fInstansi"), uniq("instansi", true), "Semua instansi", F.instansi);
+  opts($("fPulau"), uniq("pulau", true), "Semua pulau", F.pulau);
+  const provs = [...new Set(ROWS.filter(r => !F.pulau || r.pulau === F.pulau).map(r => r.prov))].sort();
+  opts($("fProv"), provs, "Semua provinsi", F.prov);
+  opts($("fJenjang"), uniq("jenjang", true), "Semua jenjang", F.jenjang);
+}
+function renderChips() {
+  $("pendChips").innerHTML = S.pend.map((p, i) => `<span class="chip">${escH(p)}<button data-i="${i}" title="Hapus">×</button></span>`).join("");
+  $("pendChips").querySelectorAll("button").forEach(b => b.onclick = () => { S.pend.splice(+b.dataset.i, 1); save(); renderChips(); go(); });
+}
+function addPend(p) { p = normP(p); if (p && !S.pend.includes(p)) { S.pend.push(p); save(); renderChips(); go(); } $("pendQ").value = ""; $("pendSugg").classList.add("hidden"); }
+let suggIdx = -1, suggItems = [];
+function showSugg() {
+  const q = normP($("pendQ").value);
+  if (!q) { $("pendSugg").classList.add("hidden"); return; }
+  const words = q.split(" ");
+  suggItems = TOKENS.filter(([t]) => words.every(w => t.includes(w)) && !S.pend.includes(t)).slice(0, 40);
+  suggIdx = -1;
+  const ul = $("pendSugg");
+  ul.innerHTML = suggItems.length ? suggItems.map(([t, n], i) => `<li data-i="${i}">${escH(t)}<span>${fmt(n)} formasi</span></li>`).join("") : `<li data-free="1">Tambahkan “${escH(q)}”<span>tidak ada di data</span></li>`;
+  ul.classList.remove("hidden");
+  ul.querySelectorAll("li").forEach(li => li.onmousedown = e => { e.preventDefault(); addPend(li.dataset.free ? q : suggItems[+li.dataset.i][0]); });
+}
+
+function detail(r) {
+  const c = komponen(r), w = S.w, tot = w.wKuota + w.wJur + w.wWil + w.wIns + w.wKhusus || 1;
+  const comp = [["Kuota besar", c.kuota, w.wKuota, `${fmt(r.kuota)} kebutuhan`], ["Jurusan spesifik", c.jur, w.wJur, r.terbuka ? "terbuka untuk semua jurusan / sederajat (pesaing paling banyak)" : `${r.nJur || "?"} nama jurusan diterima`], ["Wilayah sepi peminat", c.wil, w.wWil, r.prov], ["Instansi kurang populer", c.ins, w.wIns, r.instansi], ["Formasi khusus", c.khusus, w.wKhusus, r.jenis_formasi]];
+  const mine = new Set();
+  for (const t of r.tok) for (const p of S.pend) if (pendMatch(p, t)) mine.add(t);
+  const same = ROWS.filter(x => x.jabatan === r.jabatan && x.instansi === r.instansi && x.event === r.event);
+  $("dlgTitle").innerHTML = `<div class="j" style="font-size:16px">${escH(r.jabatan)}</div><div class="sub">${escH(r.instansi)} · ${escH(r.event)}</div>`;
+  $("dlgBody").innerHTML = `
+    <div class="kv">
+      <div>Skor peluang (perkiraan)</div><div><span class="score" style="background:${warnaSkor(r.skor)}">${r.skor}</span></div>
+      <div>Lokasi formasi</div><div>${escH(r.lokasi)}</div>
+      <div>Provinsi (terdeteksi)</div><div>${escH(r.prov)} · ${escH(r.pulau)}</div>
+      <div>Kuota</div><div>${fmt(r.kuota)}</div>
+      <div>Jenis formasi / pengadaan</div><div>${escH(r.jenis_formasi)} · ${escH(r.jenis_pengadaan)}</div>
+      <div>Jenjang</div><div>${escH(r.jenjang)}</div>
+      <div>Penghasilan</div><div>${r.gaji_min ? `${rp(r.gaji_min)} – ${rp(r.gaji_max)} per bulan` : "–"}</div>
+      <div>Batas usia</div><div>${r.usia_min ?? "?"} – ${r.usia_max ?? "?"} tahun</div>
+      <div>Wajib STR</div><div>${r.butuh_str ? "Ya" : "Tidak"}</div>
+      <div>Jabatan sama di instansi ini</div><div>${fmt(same.length)} formasi, total kuota ${fmt(same.reduce((s, x) => s + x.kuota, 0))} — pelamar jabatan ini tersebar ke lokasi-lokasi tersebut</div>
+    </div>
+    <h2 style="font-size:14px">Rincian skor</h2>
+    <div class="breakdown">${comp.map(([n, v, wt, ket]) => `<span>${n} <span class="sub">(bobot ${wt})</span></span><span class="track"><span class="fill" style="display:block;width:${(v * 100).toFixed(0)}%"></span></span><span class="sub">+${(100 * v * wt / tot).toFixed(1)}</span><span></span><span class="sub" style="grid-column:2/4">${escH(ket)}</span>`).join("")}</div>
+    ${r.jobdesc ? `<h2 style="font-size:14px;margin-top:16px">Uraian tugas</h2><p>${escH(r.jobdesc)}</p>` : ""}
+    <h2 style="font-size:14px;margin-top:16px">Kualifikasi pendidikan (${r.nJur || 0})</h2>
+    ${r.tok.length ? `<ul class="pend-list">${r.tok.map(t => `<li class="${mine.has(t) ? "hit" : ""}">${escH(t)}${mine.has(t) ? " ✓" : ""}</li>`).join("")}</ul>` : `<p class="sub">Tidak tercantum di data — cek langsung di SSCASN.</p>`}
+    ${r.persyaratan && r.persyaratan.length ? `<h2 style="font-size:14px;margin-top:16px">Dokumen persyaratan</h2><ol style="font-size:12px;padding-left:18px">${r.persyaratan.map(p => `<li>${escH(p)}</li>`).join("")}</ol>` : ""}
+    <p class="sub">ID formasi: ${escH(r.id)}</p>`;
+  const sb = $("dlgStar"); const on = S.star.includes(r.id); sb.textContent = on ? "★" : "☆"; sb.classList.toggle("on", on);
+  sb.onclick = () => { toggleStar(r.id); detail(r); };
+  if (!$("dlg").open) $("dlg").showModal();
+}
+function toggleStar(id) { const i = S.star.indexOf(id); if (i >= 0) S.star.splice(i, 1); else S.star.push(id); save(); render(); }
+
+function csv() {
+  const head = ["skor", "jabatan", "instansi", "seleksi", "jenis_formasi", "kuota", "provinsi", "pulau", "lokasi", "jenjang", "jumlah_jurusan", "pendidikan", "gaji_min", "gaji_max", "usia_min", "usia_max", "wajib_str", "shortlist", "id"];
+  const star = new Set(S.star);
+  const q = v => { v = String(v ?? ""); return /[",\n;]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
+  const lines = [head.join(",")].concat(FILTERED.map(r => [r.skor, r.jabatan, r.instansi, r.event, r.jenis_formasi, r.kuota, r.prov, r.pulau, r.lokasi, r.jenjang, r.nJur, r.tok.join(" | "), r.gaji_min, r.gaji_max, r.usia_min, r.usia_max, r.butuh_str ? "ya" : "tidak", star.has(r.id) ? "ya" : "", r.id].map(q).join(",")));
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\n")], { type: "text/csv" }));
+  a.download = `formasi_terpilih_${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+}
+
+function initUI() {
+  $("dropzone").classList.add("hidden"); $("app").classList.remove("hidden");
+  const tot = ROWS.reduce((s, r) => s + r.kuota, 0);
+  $("meta").textContent = `${fmt(ROWS.length)} formasi · ${fmt(tot)} kuota` + (META.diambil ? ` · diambil ${new Date(META.diambil).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" })}` : "");
+  const jenis = [...new Set(ROWS.map(r => r.jenis_formasi))].filter(j => j && j !== "UMUM").sort();
+  $("jenisBox").innerHTML = `<label>Jenis formasi yang bisa kamu lamar</label><label class="check"><input type="checkbox" checked disabled> UMUM</label>` +
+    jenis.map(j => `<label class="check"><input type="checkbox" data-jenis="${escH(j)}"${S.jenis.includes(j) ? " checked" : ""}> ${escH(j)}</label>`).join("") +
+    `<div class="hint">Centang formasi khusus hanya jika kamu memenuhi syaratnya.</div>`;
+  $("jenisBox").querySelectorAll("[data-jenis]").forEach(c => c.onchange = () => { const j = c.dataset.jenis; S.jenis = S.jenis.filter(x => x !== j); if (c.checked) S.jenis.push(j); save(); go(); });
+  $("usia").value = S.usia; $("hideStr").checked = S.hideStr; $("showNoPend").checked = S.showNoPend;
+  for (const k of Object.keys(DEF_W)) { const el = $(k); el.value = S.w[k]; $("o" + k).textContent = S.w[k]; el.oninput = () => { S.w[k] = +el.value; $("o" + k).textContent = el.value; save(); hitungSkor(); go(); }; }
+  hitungSkor(); syncFilters(); renderChips(); render();
+}
+
+$("pendQ").addEventListener("input", showSugg);
+$("pendQ").addEventListener("blur", () => setTimeout(() => $("pendSugg").classList.add("hidden"), 150));
+$("pendQ").addEventListener("keydown", e => {
+  const lis = [...$("pendSugg").querySelectorAll("li")];
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); suggIdx = Math.max(0, Math.min(lis.length - 1, suggIdx + (e.key === "ArrowDown" ? 1 : -1))); lis.forEach((l, i) => l.classList.toggle("on", i === suggIdx)); lis[suggIdx]?.scrollIntoView({ block: "nearest" }); }
+  else if (e.key === "Enter") { e.preventDefault(); if (suggIdx >= 0 && suggItems[suggIdx]) addPend(suggItems[suggIdx][0]); else if (suggItems.length) addPend(suggItems[0][0]); else if ($("pendQ").value.trim()) addPend($("pendQ").value); }
+  else if (e.key === "Escape") $("pendSugg").classList.add("hidden");
+});
+$("usia").oninput = e => { S.usia = e.target.value; save(); go(); };
+$("hideStr").onchange = e => { S.hideStr = e.target.checked; save(); go(); };
+$("showNoPend").onchange = e => { S.showNoPend = e.target.checked; save(); go(); };
+$("fEvent").onchange = e => { F.event = e.target.value; go(); };
+$("fInstansi").onchange = e => { F.instansi = e.target.value; go(); };
+$("fPulau").onchange = e => { F.pulau = e.target.value; F.prov = ""; syncFilters(); go(); };
+$("fProv").onchange = e => { F.prov = e.target.value; go(); };
+$("fJenjang").onchange = e => { F.jenjang = e.target.value; go(); };
+$("fMinKuota").oninput = e => { F.minKuota = e.target.value; go(); };
+$("q").oninput = e => { F.q = e.target.value; go(); };
+$("onlyStar").onchange = e => { F.onlyStar = e.target.checked; go(); };
+$("reset").onclick = () => { Object.assign(F, { event: "", instansi: "", pulau: "", prov: "", jenjang: "", minKuota: "", q: "" }); $("q").value = ""; $("fMinKuota").value = ""; syncFilters(); go(); };
+$("csv").onclick = csv;
+$("prev").onclick = () => { page--; render(); };
+$("next").onclick = () => { page++; render(); };
+document.querySelectorAll("th[data-s]").forEach(th => th.onclick = () => { const k = th.dataset.s; if (sortKey === k) sortDir *= -1; else { sortKey = k; sortDir = (k === "jabatan" || k === "prov") ? 1 : -1; } render(); });
+$("tbody").onclick = e => {
+  const s = e.target.closest("[data-star]"); if (s) { e.stopPropagation(); toggleStar(s.dataset.star); return; }
+  const tr = e.target.closest("tr[data-id]"); if (tr) detail(ROWS.find(r => r.id === tr.dataset.id));
+};
+$("dlgClose").onclick = () => $("dlg").close();
+$("dlg").addEventListener("click", e => { if (e.target === $("dlg")) $("dlg").close(); });
+
+/* ============ Simpan data di IndexedDB agar tidak perlu muat ulang ============ */
+function idb() { return new Promise(res => { const q = indexedDB.open("sscasn-analisa", 1); q.onupgradeneeded = () => q.result.createObjectStore("kv"); q.onsuccess = () => res(q.result); q.onerror = () => res(null); }); }
+async function cachePut(text) { const db = await idb(); if (db) db.transaction("kv", "readwrite").objectStore("kv").put(text, "data"); }
+async function cacheGet() { const db = await idb(); if (!db) return null; return new Promise(r => { const q = db.transaction("kv").objectStore("kv").get("data"); q.onsuccess = () => r(q.result || null); q.onerror = () => r(null); }); }
+async function loadText(text, simpan) {
+  try { parseData(JSON.parse(text)); } catch (err) { alert("Gagal membaca file: " + err.message); return; }
+  if (simpan) cachePut(text);
+  initUI();
+}
+async function loadFile(f) { if (f) loadText(await f.text(), true); }
+$("file").onchange = e => loadFile(e.target.files[0]);
+const dz = $("dropzone");
+addEventListener("dragover", e => { e.preventDefault(); dz.classList.add("over"); });
+addEventListener("dragleave", () => dz.classList.remove("over"));
+addEventListener("drop", e => { e.preventDefault(); dz.classList.remove("over"); loadFile(e.dataTransfer.files[0]); });
+(async () => {
+  const u = new URLSearchParams(location.search).get("data");
+  if (u) { try { const t = await (await fetch(u)).text(); return loadText(t, true); } catch (e) { console.warn(e); } }
+  const t = await cacheGet(); if (t) loadText(t, false);
+})();
+</script>
+</body>
+</html>
